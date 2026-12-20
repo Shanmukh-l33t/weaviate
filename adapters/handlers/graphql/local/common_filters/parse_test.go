@@ -371,6 +371,38 @@ func TestExtractNearVector(t *testing.T) {
 		resolver := newMockResolver(t, mockParams{reportNearVector: true})
 		resolver.AssertFailToResolve(t, query)
 	})
+
+	t.Run("with an explicitly empty vectorPerTarget", func(t *testing.T) {
+		t.Parallel()
+
+		query := `{ SomeAction(nearVector: {vectorPerTarget: {title: [1, 0], content: []}})}`
+		resolver := newMockResolver(t, mockParams{reportNearVector: true})
+
+		// Without validation the empty target is dropped and the query resolves with only title.
+		resolver.On("ReportNearVector", searchparams.NearVector{
+			Vectors:       []models.Vector{[]float32{1, 0}},
+			TargetVectors: []string{"title"},
+		}).Return(test_helper.EmptyList(), nil).Once()
+
+		resolver.AssertFailToResolve(t, query)
+	})
+
+	t.Run("with explicit target order", func(t *testing.T) {
+		t.Parallel()
+
+		query := `{ SomeAction(nearVector: {
+			vectorPerTarget: {title2: [0, 0, 1], title1: [1, 0]}
+			targetVectors: ["title1", "title2"]
+		})}`
+		resolver := newMockResolver(t, mockParams{reportNearVector: true})
+
+		resolver.On("ReportNearVector", searchparams.NearVector{
+			Vectors:       []models.Vector{[]float32{1, 0}, []float32{0, 0, 1}},
+			TargetVectors: []string{"title1", "title2"},
+		}).Return(test_helper.EmptyList(), nil).Once()
+
+		resolver.AssertResolve(t, query)
+	})
 }
 
 func TestExtractNearObject(t *testing.T) {

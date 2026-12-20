@@ -71,6 +71,11 @@ func ExtractNearVector(source map[string]interface{}, targetVectorsFromOtherLeve
 	}
 
 	if okVecPerTarget {
+		for target, vector := range vectorPerTarget {
+			if vectorContainsEmpty(vector) {
+				return searchparams.NearVector{}, nil, fmt.Errorf("vector for target %s cannot be empty", target)
+			}
+		}
 		var vectors []models.Vector
 		// needs to handle the case of targetVectors being empty (if you only provide a near vector with targets)
 		if len(targetVectors) == 0 {
@@ -152,4 +157,35 @@ func ExtractNearVector(source map[string]interface{}, targetVectorsFromOtherLeve
 
 func targetVectorOrderMatches(i, j int, targetVectors []string, target string) bool {
 	return i+j < len(targetVectors) && targetVectors[i+j] == target
+}
+
+func vectorContainsEmpty(vector interface{}) bool {
+	switch v := vector.(type) {
+	case []float32:
+		return len(v) == 0
+	case [][]float32:
+		if len(v) == 0 {
+			return true
+		}
+		for _, vec := range v {
+			if len(vec) == 0 {
+				return true
+			}
+		}
+	case [][][]float32:
+		if len(v) == 0 {
+			return true
+		}
+		for _, multi := range v {
+			if len(multi) == 0 {
+				return true
+			}
+			for _, vec := range multi {
+				if len(vec) == 0 {
+					return true
+				}
+			}
+		}
+	}
+	return false
 }

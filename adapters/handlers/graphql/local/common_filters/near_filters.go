@@ -147,6 +147,8 @@ func vectorPerTargetParseLiteral(valueAST ast.Value) interface{} {
 						}
 						result[key] = normalVector
 					}
+				} else {
+					result[key] = []float32{}
 				}
 			default:
 				return nil
