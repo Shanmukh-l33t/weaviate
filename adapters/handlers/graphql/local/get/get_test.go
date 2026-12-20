@@ -21,6 +21,7 @@ import (
 	"github.com/go-openapi/strfmt"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 	"github.com/tailor-platform/graphql/language/ast"
 	test_helper "github.com/weaviate/weaviate/adapters/handlers/graphql/test/helper"
@@ -1737,6 +1738,15 @@ func TestExtractPaginationWithOnlyOffset(t *testing.T) {
 
 	query := "{ Get { SomeAction(offset: 5) { intField } } }"
 	resolver.AssertResolve(t, query)
+}
+
+func TestHybridWithNegativeOffset(t *testing.T) {
+	t.Parallel()
+
+	resolver := newMockResolver()
+	resolver.On("GetClass", mock.Anything).Return(test_helper.EmptyList(), nil).Maybe()
+	query := `{ Get { SomeAction(limit: 2, offset: -1, hybrid: {query: "alpha", alpha: 0.5}) { intField } } }`
+	resolver.AssertFailToResolve(t, query, "offset must not be negative, got -1")
 }
 
 func TestExtractCursor(t *testing.T) {
