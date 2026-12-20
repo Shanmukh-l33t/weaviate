@@ -4391,6 +4391,9 @@ func (i *Index) mergeObject(ctx context.Context, merge objects.MergeDocument,
 			i.backupLock.RLock(shardName)
 			defer i.backupLock.RUnlock(shardName)
 			if err := shard.MergeObject(ctx, merge); err != nil {
+				if errors.Is(err, errObjectNotFound) {
+					err = objects.NewErrDirtyWriteOfDeletedObject(err)
+				}
 				return fmt.Errorf("update local object: shard=%q: %w", shardName, err)
 			}
 
