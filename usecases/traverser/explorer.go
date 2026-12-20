@@ -235,6 +235,23 @@ func (e *Explorer) getClassKeywordBased(ctx context.Context, params dto.GetParam
 		params.AdditionalProperties.Vector = true
 	}
 
+	groupOffset, groupLimit := 0, 0
+	if params.GroupBy != nil && params.Pagination != nil {
+		// Offset and limit page the groups, not the objects, so fetch every
+		// object up to the end of the page and skip groups after grouping.
+		groupOffset, groupLimit = params.Pagination.Offset, params.Pagination.Limit
+		if groupOffset > 0 {
+			totalLimit := groupOffset + groupLimit
+			if groupLimit <= 0 {
+				totalLimit = groupOffset + int(e.config.QueryDefaults.Limit)
+			}
+			pagination := *params.Pagination
+			pagination.Offset = 0
+			pagination.Limit = totalLimit
+			params.Pagination = &pagination
+		}
+	}
+
 	res, err := e.searcher.Search(ctx, params)
 	if err != nil {
 		var e inverted.MissingIndexError
@@ -259,7 +276,7 @@ func (e *Explorer) getClassKeywordBased(ctx context.Context, params dto.GetParam
 		if err != nil {
 			return nil, err
 		}
-		return groupedResults, nil
+		return e.paginateResults(groupedResults, groupOffset, groupLimit), nil
 	}
 	return res, nil
 }

@@ -545,13 +545,20 @@ func (e *Explorer) Hybrid(ctx context.Context, params dto.GetParams) ([]search.R
 		pageLimit = int(e.config.QueryHybridMaximumResults)
 	}
 
-	switch {
-	case len(res) >= offset+pageLimit:
-		out = res[offset : offset+pageLimit]
-	case len(res) > offset:
-		out = res[offset:]
-	default:
-		out = []search.Result{}
+	groupedAfterPage := origParams.GroupBy != nil && (origParams.Selection == nil || origParams.Selection.MMR == nil)
+	if groupedAfterPage {
+		// Offset and limit page the groups, not the objects, so group the
+		// whole [0:offset+limit] window and skip groups afterwards.
+		out = res
+	} else {
+		switch {
+		case len(res) >= offset+pageLimit:
+			out = res[offset : offset+pageLimit]
+		case len(res) > offset:
+			out = res[offset:]
+		default:
+			out = []search.Result{}
+		}
 	}
 
 	out, err = e.searcher.ResolveReferences(ctx, out, origParams.Properties, nil, origParams.AdditionalProperties, origParams.Tenant)
@@ -567,6 +574,9 @@ func (e *Explorer) Hybrid(ctx context.Context, params dto.GetParams) ([]search.R
 		groupedResults, err := e.groupSearchResults(ctx, out, origParams.GroupBy)
 		if err != nil {
 			return nil, err
+		}
+		if groupedAfterPage {
+			return e.paginateResults(groupedResults, offset, pageLimit), nil
 		}
 		return groupedResults, nil
 	}

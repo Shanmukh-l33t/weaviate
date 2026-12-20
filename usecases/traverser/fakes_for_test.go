@@ -84,6 +84,7 @@ type fakeVectorSearcher struct {
 	sparseObjectSearchFn func(params dto.GetParams) ([]*storobj.Object, []float32, error)
 	// vectorSearchFn replaces the mock expectations when set.
 	vectorSearchFn      func(params dto.GetParams) ([]search.Result, error)
+	searchFn            func(params dto.GetParams) ([]search.Result, error)
 	resolveReferencesFn func(objs search.Results, props search.SelectProperties) (search.Results, error)
 	crossClassErr       error
 }
@@ -117,6 +118,9 @@ func (f *fakeVectorSearcher) VectorSearch(ctx context.Context,
 func (f *fakeVectorSearcher) Search(ctx context.Context,
 	params dto.GetParams,
 ) ([]search.Result, error) {
+	if f.searchFn != nil {
+		return f.searchFn(params)
+	}
 	args := f.Called(params)
 	return args.Get(0).([]search.Result), args.Error(1)
 }
